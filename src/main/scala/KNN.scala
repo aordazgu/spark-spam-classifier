@@ -1,37 +1,32 @@
-import org.apache.spark.rdd.RDD
-import scala.math.sqrt
 object KNN {
-  def cosineSimilarity(v1: Map[String, Double], v2: Map[String, Double]): Double = {
-    val commonKeys = v1.keySet.intersect(v2.keySet)
-    if (commonKeys.isEmpty) return 0.0
-    val dotProduct = commonKeys.map(k => v1(k) * v2(k)).sum
-    val mag1 = sqrt(v1.values.map(v => v * v).sum)
-    val mag2 = sqrt(v2.values.map(v => v * v).sum)
-    if (mag1 == 0.0 || mag2 == 0.0) 0.0
-    else dotProduct / (mag1 * mag2)
+  def unit(v: Map[String, Double]): Map[String, Double] = {
+    val norm = math.sqrt(v.valuesIterator.map(x => x * x).sum)
+    if (norm == 0) Map.empty else v.map { case (w, x) => w -> (x / norm) }
   }
-  // Uses mapPartitions so that the train array is loaded once per partition then reused for every test email in that partition
-  def classify(
-    trainVectors: RDD[(Long, (Map[String, Double], String))],
-    testVectors: RDD[(Long, (Map[String, Double], String))],
-    k: Int
-  ): Array[(Long, String, String)] = {
-    val trainCollected = trainVectors.collect()
-    val trainBroadcast = trainVectors.sparkContext.broadcast(trainCollected)
 
-    val predictions = testVectors.mapPartitions { partition =>
-      val localTrain = trainBroadcast.value
-      partition.map { case (testId, (testVec, actualLabel)) =>
-        val similarities = localTrain.map { case (_, (trainVec, trainLabel)) =>
-          (cosineSimilarity(testVec, trainVec), trainLabel)
-        }
-        val topK = similarities.sortBy(-_._1).take(k)
-        val votes = topK.groupBy(_._2).map { case (label, arr) => (label, arr.length) }
-        val predictedLabel = votes.maxBy(_._2)._1
+  // An inverted index avoids scanning every training term for each message.
+  class Index(train: Array[Preprocessing.Document], idf: Option[Map[String, Double]])
+      extends Serializable {
+    private val labels = train.map(_.label)
+    private val majority = if (labels.count(_ == "Spam") > labels.length / 2) "Spam" else "Ham"
+    private def vector(doc: Preprocessing.Document) =
+      unit(idf.map(weights => TFIDF.transform(doc.words, weights)).getOrElse(doc.words))
+    private val postings = train.indices.iterator.flatMap { i =>
+      vector(train(i)).iterator.map { case (w, x) => (w, i, x) }
+    }.toArray.groupBy(_._1)
 
-        (testId, actualLabel, predictedLabel)
+    def predict(doc: Preprocessing.Document, ks: Array[Int]): Array[String] = {
+      val scores = Array.fill(labels.length)(0.0)
+      vector(doc).foreach { case (w, value) =>
+        postings.get(w).foreach(_.foreach { case (_, i, x) => scores(i) += x * value })
+      }
+      // Break equal cosine scores by sample order. Ignore zero similarities.
+      val nearest = scores.indices.filter(scores(_) > 0).sortBy(i => (-scores(i), i)).take(ks.max)
+      ks.map { k =>
+        val neighbors = nearest.take(k)
+        val vote = 2 * neighbors.count(i => labels(i) == "Spam") - neighbors.size
+        if (vote == 0) majority else if (vote > 0) "Spam" else "Ham"
       }
     }
-    predictions.collect()
   }
 }

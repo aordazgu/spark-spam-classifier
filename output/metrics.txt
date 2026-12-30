@@ -1,0 +1,20 @@
+Train: 6400, test: 1600, vocabulary: 67542
+Empty after cleaning (test): 0
+Majority: accuracy=0.5269, precision=0.0000, recall=0.0000, f1=0.0000
+  Confusion: TP=0 FP=0 TN=843 FN=757
+BoW k=1: accuracy=0.8756, precision=0.8740, recall=0.8613, f1=0.8676
+  Confusion: TP=652 FP=94 TN=749 FN=105
+BoW k=3: accuracy=0.8531, precision=0.8518, recall=0.8349, f1=0.8432
+  Confusion: TP=632 FP=110 TN=733 FN=125
+BoW k=5: accuracy=0.8413, precision=0.8349, recall=0.8283, f1=0.8316
+  Confusion: TP=627 FP=124 TN=719 FN=130
+BoW k=9: accuracy=0.8188, precision=0.8052, recall=0.8137, f1=0.8095
+  Confusion: TP=616 FP=149 TN=694 FN=141
+TF-IDF k=1: accuracy=0.9150, precision=0.9146, recall=0.9049, f1=0.9097
+  Confusion: TP=685 FP=64 TN=779 FN=72
+TF-IDF k=3: accuracy=0.9081, precision=0.9133, recall=0.8904, f1=0.9017
+  Confusion: TP=674 FP=64 TN=779 FN=83
+TF-IDF k=5: accuracy=0.9069, precision=0.9032, recall=0.8996, f1=0.9014
+  Confusion: TP=681 FP=73 TN=770 FN=76
+TF-IDF k=9: accuracy=0.8956, precision=0.8861, recall=0.8943, f1=0.8902
+  Confusion: TP=677 FP=87 TN=756 FN=80

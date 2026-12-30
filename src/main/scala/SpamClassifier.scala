@@ -1,46 +1,57 @@
-import org.apache.spark.{SparkConf, SparkContext}
-import org.apache.hadoop.fs.{FileSystem, Path}
 import java.io.PrintWriter
+import org.apache.spark.{SparkConf, SparkContext}
+import Preprocessing.Document
+
 object SpamClassifier {
+  val ks = Array(1, 3, 5, 9)
+
   def main(args: Array[String]): Unit = {
-    val conf = new SparkConf()
-      .setAppName("SpamEmailClassifier")
-    if (!conf.contains("spark.master")) {
-      conf.setMaster("local[*]")
-    }
-    val sc = new SparkContext(conf)
-    sc.setLogLevel("ERROR")
-    val dataPath = if (args.length > 0) args(0) else "data/spam_Emails_data.csv"
-    val k = if (args.length > 1) args(1).toInt else 5
-    val sampleSize = if (args.length > 2) args(2).toInt else 0
-    val outputPath = if (args.length > 3) new Path(args(3)) else new Path("output.txt")
-    val fs = FileSystem.get(sc.hadoopConfiguration)
-    if (fs.exists(outputPath)) {
-      sc.stop()
-      return
-    }
-    val startTime = System.currentTimeMillis()
-    val (trainRDD, testRDD, totalEmails, spamCount, hamCount) =
-      Preprocessing.loadAndSplit(sc, dataPath, sampleSize)
-    val trainBoW = BagOfWords.labelVectors(BagOfWords.compute(trainRDD), trainRDD)
-    val testBoW = BagOfWords.labelVectors(BagOfWords.compute(testRDD), testRDD)
-    trainBoW.persist()
-    val allEmails = trainRDD.union(testRDD)
-    val totalDocs = allEmails.count()
-    val (allTFIDF, vocabSize) = TFIDF.compute(allEmails, totalDocs)
-    val trainTFIDF = TFIDF.labelVectors(allTFIDF, trainRDD)
-    val testTFIDF = TFIDF.labelVectors(allTFIDF, testRDD)
-    trainTFIDF.persist()
-    val bowPredictions = KNN.classify(trainBoW, testBoW, k)
-    val tfidfPredictions = KNN.classify(trainTFIDF, testTFIDF, k)
-    val totalTime = System.currentTimeMillis() - startTime
-    val out = fs.create(outputPath)
-    val writer = new PrintWriter(out)
-    writer.println(s"$totalEmails emails ($spamCount spam, $hamCount ham), k=$k, vocab=$vocabSize")
-    Evaluation.evaluate("BoW", bowPredictions, writer)
-    Evaluation.evaluate("TF-IDF", tfidfPredictions, writer)
-    writer.println(s"Time: ${totalTime / 1000}s")
-    writer.close()
-    sc.stop()
+    java.util.Locale.setDefault(java.util.Locale.US)
+    val local = args.contains("--sequential")
+    val path = "data/sample.tsv"
+    val start = System.nanoTime()
+    val sc = if (local) None else Some(new SparkContext(new SparkConf()
+      .setAppName("Spam classification").setIfMissing("spark.master", "local[2]")
+      .set("spark.ui.enabled", "false")))
+    try {
+      val docs = sc match {
+        case Some(ctx) => ctx.textFile(path).zipWithIndex().map {
+          case (line, i) => Preprocessing.parse(line, i.toInt)
+        }.collect().sortBy(_.id)
+        case None =>
+          val source = scala.io.Source.fromFile(path, "UTF-8")
+          try source.getLines().zipWithIndex.map { case (s, i) => Preprocessing.parse(s, i) }.toArray
+          finally source.close()
+      }
+      val train = docs.filter(_.split == "train")
+      val test = docs.filter(_.split == "test")
+      require(train.length == 6400 && test.length == 1600)
+      val idf = TFIDF.fit(train)
+      val out = new PrintWriter("output/metrics.txt")
+      try {
+        out.println(s"Train: ${train.length}, test: ${test.length}, vocabulary: ${idf.size}")
+        out.println(s"Empty after cleaning (test): ${test.count(_.words.isEmpty)}")
+        val majority = if (train.count(_.label == "Spam") > train.length / 2) "Spam" else "Ham"
+        Evaluation.evaluate("Majority", test.map(d => (d.id.toLong, d.label, majority)), out)
+        for ((name, weights) <- Seq("BoW" -> None, "TF-IDF" -> Some(idf))) {
+          val before = System.nanoTime()
+          val index = new KNN.Index(train, weights)
+          val predictions = sc match {
+            case Some(ctx) =>
+              val shared = ctx.broadcast(index)
+              try ctx.parallelize(test).map(d => shared.value.predict(d, ks)).collect()
+              finally shared.destroy()
+            case None => test.map(d => index.predict(d, ks))
+          }
+          require(predictions.length == test.length)
+          println(f"$name index + prediction: ${(System.nanoTime() - before) / 1e9}%.2f seconds")
+          for (j <- ks.indices) {
+            val result = test.indices.map(i => (test(i).id.toLong, test(i).label, predictions(i)(j))).toArray
+            Evaluation.evaluate(s"$name k=${ks(j)}", result, out)
+          }
+        }
+      } finally out.close()
+      println(f"Elapsed: ${(System.nanoTime() - start) / 1e9}%.2f seconds")
+    } finally sc.foreach(_.stop())
   }
 }

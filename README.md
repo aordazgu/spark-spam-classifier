@@ -1,90 +1,75 @@
-# CSC 369 Final Project: Spark Spam Classifier
+# Email Spam Classification with Apache Spark and Scala
 
-**Team:** Arturo Ordaz-Gutiérrez
+**Scala · Apache Spark · Text classification · Python benchmarks**
 
-## Overview
+Does weighting uncommon words help a nearest-neighbor classifier detect spam? This experiment compares raw word counts with TF-IDF on the same 1,600 held-out messages. Spam is the positive class.
 
-This project builds a distributed email spam classifier using Apache Spark and k-NN in Scala. It compares two text feature extraction approaches, Bag of Words and TF-IDF, on a dataset of 8,000 real emails to determine which representation better captures spam-indicative patterns. The system demonstrates practical applications of distributed computing, NLP preprocessing, and machine learning evaluation.
+## Key findings
 
-## Research Question
+At **k = 5**, TF-IDF caught **54 more spam messages** and flagged **51 fewer legitimate emails** than raw counts. Logistic regression had the highest F1 among the reference models tested.
 
-**Primary:** Can TF-IDF feature weighting improve spam classification performance compared to simple word frequency counts? How significant is the improvement in a distributed setting?
+![Spam F1 by model, from 0.832 for word counts to 0.953 for logistic regression](images/results.svg)
 
-**Secondary:** Which text representation more effectively captures spam-indicative language patterns?
+## Data and methods
 
-## Methods
+The [Kaggle dataset](https://www.kaggle.com/datasets/meruvulikith/190k-spam-ham-email-dataset-for-classification) contains 193,852 emails. A [seeded sampler](scripts/sample.py) reads multiline CSV records, selects 8,000 emails without replacement (3,784 spam) and preserves class proportions across 6,400 training and 1,600 test messages.
 
-- **Dataset:** [190K Spam-Ham Email Dataset for Classification](https://www.kaggle.com/datasets/meruvulikith/190k-spam-ham-email-dataset-for-classification) from Kaggle, 190,000+ total emails (approximately 91,000 spam, 102,000 ham); 8,000 emails sampled for this analysis (3,779 spam, 4,221 ham)
-- **Preprocessing:** Text cleaning, tokenization, email-specific stopword removal (HTML tags, URLs, web artifacts)
-- **Feature Extraction:** 
-  - Bag of Words (baseline: raw word counts)
-  - TF-IDF (term frequency weighted by inverse document frequency)
-- **Classification:** k-NN with k = 5, cosine similarity distance metric
-- **Train/Test Split:** 80/20 stratified split (6,400 train, 1,600 test)
-- **Evaluation Metrics:** Accuracy, precision, recall, F1-score, confusion matrix
+The [Scala pipeline](src/main/scala/) cleans tokens, builds a vocabulary of 67,542 training terms and estimates IDF on training documents only. An inverted index finds cosine neighbors with positive similarity. Equal scores follow seeded sample order. Tied votes and messages without matching terms use the training majority. Even empty documents retain their IDs.
 
-## Key Findings
-
-- **TF-IDF significantly outperforms Bag of Words:** 90.74% vs 70.73% accuracy, a 20-point improvement
-- **TF-IDF provides superior precision and recall:** 90.26% precision and 89.27% recall vs 66.09% and 73.18% respectively
-- **Feature engineering matters:** IDF weighting effectively down-ranks common terms (the, is, and) and amplifies discriminative spam indicators (viagra, click here, urgent)
-- **Distributed approach scales:** Broadcast variables and partition-level caching enable efficient processing across clusters
-
-## Project Structure
-
-| File | Purpose |
-|------|---------|
-| `src/main/scala/SpamClassifier.scala` | Main entry point; orchestrates pipeline: load > preprocess > vectorize > classify > evaluate |
-| `src/main/scala/Preprocessing.scala` | CSV parsing, text cleaning, tokenization, 80/20 train/test split |
-| `src/main/scala/BagOfWords.scala` | Bag of Words feature extraction (word count vectors) |
-| `src/main/scala/TFIDF.scala` | TF-IDF vectorization with distributed IDF computation |
-| `src/main/scala/KNN.scala` | k-NN classifier with cosine similarity distance metric |
-| `src/main/scala/Evaluation.scala` | Metrics computation: accuracy, precision, recall, F1, confusion matrix |
-| `build.sbt` | Scala build configuration; declares Spark dependency |
-| `data/spam_Emails_data.csv` | Dataset: 190,000+ labeled emails |
+Spark distributes preprocessing and test predictions, broadcasting the training index. A sequential mode uses the same Scala classifier without starting Spark. The [Python benchmarks](scripts/benchmarks.py) use scikit-learn's default TF-IDF tokenizer on the same split, so model and preprocessing both differ.
 
 ## Results
 
-| Feature Extraction | Model | Accuracy | Precision | Recall | F1-Score |
-|-------------------|-------|----------|-----------|--------|----------|
-| **TF-IDF** | **k-NN (k = 5)** | **90.74%** | **90.26%** | **89.27%** | **89.76%** |
-| Bag of Words | k-NN (k = 5) | 70.73% | 66.09% | 73.18% | 69.45% |
+| Model | Accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|
+| Always legitimate | 52.69% | 0.00% | 0.00% | 0.0000 |
+| Word counts, k = 5 | 84.13% | 83.49% | 82.83% | 0.8316 |
+| TF-IDF, k = 5 | 90.69% | 90.32% | 89.96% | 0.9014 |
+| Multinomial Naive Bayes | 91.50% | 99.21% | 82.69% | 0.9020 |
+| Logistic regression | 95.50% | 94.31% | 96.30% | 0.9529 |
 
-**Confusion Matrix (TF-IDF):**
-- True Positives: 649 | False Positives: 70
-- True Negatives: 802 | False Negatives: 78
+**TF-IDF confusion matrix at k = 5**
 
-## Implementation
+| Actual ↓ / Predicted → | Spam | Legitimate |
+|---|---:|---:|
+| Spam | 681 | 76 |
+| Legitimate | 73 | 770 |
 
-**Text Preprocessing:**
-- Lowercase conversion and punctuation removal
-- Tokenization on whitespace
-- Email-specific stopword filtering (HTML tags, URLs, web artifacts)
+| Neighbors | 1 | 3 | 5 | 9 |
+|---|---:|---:|---:|---:|
+| Word count F1 | 0.868 | 0.843 | 0.832 | 0.810 |
+| TF-IDF F1 | 0.910 | 0.902 | 0.901 | 0.890 |
 
-**Feature Extraction:**
-- **Bag of Words:** Raw word frequency counts per document
-- **TF-IDF:** TF normalized by max count; $\text{TF}(t, d) = \frac{c(t, d)}{\max_i c(i, d)}$ and $\text{IDF}(t) = \log\left(\frac{N}{\text{df}(t)}\right)$
+[Scala metrics and counts](output/metrics.txt) · [Python benchmarks](output/benchmarks.txt)
 
-**Classification:**
-- k-NN with cosine similarity: $\text{similarity}(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u} \cdot \mathbf{v}}{|\mathbf{u}| \cdot |\mathbf{v}|}$
-- Majority voting among k = 5 nearest neighbors
+The reported Scala run used **sequential mode**. Indexing and prediction took 3.18 seconds for counts and 2.39 seconds for TF-IDF in one local run. These timings depend on hardware and JVM warm-up. They do not measure cluster speedup.
 
-**Distributed Computing:**
-- Spark RDD operations for parallel data loading and feature extraction
-- Broadcast variables to share training data across executors
-- `mapPartitions` for memory-efficient batch prediction
+## Interpretation and limitations
 
-## Requirements
+Logistic regression merits further testing for a general filter. Naive Bayes had higher precision when false alarms were especially costly, but missed more spam. Choose a threshold on validation data before deployment.
 
-- JDK 8 or higher
-- Scala 2.11.8
-- sbt (Scala Build Tool)
-- Apache Spark 2.4.8
+The k comparison is exploratory. Use a fresh test set after tuning. A random split may share near-duplicates across partitions. The sampler, driver and executors need enough memory for local data or the training index. The new pipeline checks all 1,600 predictions. The original run counted 1,599, and its exact missing message cannot be recovered from aggregate logs.
 
-## Notes
+## Reproduce the analysis
 
-- **Full dataset:** 193,852 emails from Kaggle with roughly 47% spam and 53% ham
-- **Sample analyzed:** 8,000 emails (3,779 spam, 4,221 ham) with 80/20 train/test split
-- **Vocabulary:** 76,443 unique terms after preprocessing
-- **Runtime:** ~86 seconds on local machine
-- **Class distribution (sample):** 47% spam, 53% ham
+Use Python 3.13, JDK 8 and sbt. [build.sbt](build.sbt) pins Scala 2.11.8 and Spark 2.4.8 for the original course environment. Run from the repository root. Download the Kaggle CSV into `data/spam_Emails_data.csv` after creating the directory.
+
+```bash
+python3 scripts/sample.py
+sbt -J-Xmx3G "run --sequential"
+# Alternatively, run the Spark path on a machine allowing local sockets
+sbt -J-Xmx3G run
+```
+
+Each run replaces `output/metrics.txt`. To run the optional Python comparisons on the same sample:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python scripts/benchmarks.py
+```
+
+## Project background
+
+Cal Poly SLO · CSC 369 · Arturo Ordaz-Gutiérrez. The [original report and slides](reports/) and [original output](reports/original-output.txt) document an earlier experiment with a different sample and preprocessing. The tables above use the revised pipeline.
