@@ -8,7 +8,7 @@ Does weighting uncommon words help a nearest-neighbor classifier detect spam? Th
 
 At **k = 5**, TF-IDF caught **54 more spam messages** and flagged **51 fewer legitimate emails** than raw counts. Logistic regression had the highest F1 among the reference models tested.
 
-![Spam F1 by model, from 0.832 for word counts to 0.953 for logistic regression](images/results.svg)
+![TF-IDF beats raw counts at all four neighborhood sizes. Both models have their highest F1 at k = 1.](images/results.svg)
 
 ## Data and methods
 
@@ -35,10 +35,7 @@ Spark distributes preprocessing and test predictions, broadcasting the training 
 | Spam | 681 | 76 |
 | Legitimate | 73 | 770 |
 
-| Neighbors | 1 | 3 | 5 | 9 |
-|---|---:|---:|---:|---:|
-| Word count F1 | 0.868 | 0.843 | 0.832 | 0.810 |
-| TF-IDF F1 | 0.910 | 0.902 | 0.901 | 0.890 |
+Both representations scored highest at k = 1. The gap widened as the number of neighbors increased.
 
 [Scala metrics and counts](output/metrics.txt) · [Python benchmarks](output/benchmarks.txt)
 
@@ -69,6 +66,8 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 python scripts/benchmarks.py
 ```
+
+To redraw the F1 curves with Matplotlib, install the dependencies in `requirements.txt` and run [`python scripts/plot_results.py`](scripts/plot_results.py). The script reads the saved scores in `output/metrics.txt`.
 
 ## Project background
 
