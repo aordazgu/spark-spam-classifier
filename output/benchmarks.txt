@@ -1,2 +1,0 @@
-MultinomialNB accuracy, precision, recall, F1 0.915 0.9921 0.8269 0.902 fit + predict seconds 0.009
-LogisticRegression accuracy, precision, recall, F1 0.955 0.9431 0.963 0.9529 fit + predict seconds 0.097

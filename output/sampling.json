@@ -1,0 +1,56 @@
+{
+  "source_sha256": "e7f57b47676e456ebf9866dc1fd311a93e923458c76a22b6ea5c9439f4da58aa",
+  "seed": 369,
+  "source_rows": 193852,
+  "source_labels": {
+    "Spam": 91692,
+    "Ham": 102160
+  },
+  "empty_rows_excluded": 111,
+  "unique_nonempty_bags": 188699,
+  "conflicting_bags_excluded": 9,
+  "prior_unambiguous_nonempty_bags_excluded": 7944,
+  "eligible_unique": {
+    "Spam": 84821,
+    "Ham": 95925
+  },
+  "split": {
+    "train": {
+      "Spam": 2270,
+      "Ham": 2530
+    },
+    "validation": {
+      "Ham": 843,
+      "Spam": 757
+    },
+    "test": {
+      "Ham": 843,
+      "Spam": 757
+    }
+  },
+  "training_folds": [
+    {
+      "Spam": 454,
+      "Ham": 506
+    },
+    {
+      "Spam": 454,
+      "Ham": 506
+    },
+    {
+      "Ham": 506,
+      "Spam": 454
+    },
+    {
+      "Ham": 506,
+      "Spam": 454
+    },
+    {
+      "Spam": 454,
+      "Ham": 506
+    }
+  ],
+  "unique_bags_in_sample": 8000,
+  "shared_with_previous_sample": 0,
+  "sample_sha256": "179bda76a2acdea6c5ea79a8f04e5f9e57678ead7fd516c49be67d3e7535cf77"
+}

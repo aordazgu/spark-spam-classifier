@@ -1,17 +1,22 @@
-import java.io.PrintWriter
+import Preprocessing.Document
+
 object Evaluation {
-  def evaluate(label: String, predictions: Array[(Long, String, String)], writer: PrintWriter): Unit = {
-    val total = predictions.length.toDouble
-    val correct = predictions.count { case (_, actual, predicted) => actual == predicted }
-    val accuracy = correct / total
-    val tp = predictions.count { case (_, a, p) => a == "Spam" && p == "Spam" }.toDouble
-    val tn = predictions.count { case (_, a, p) => a == "Ham" && p == "Ham" }.toDouble
-    val fp = predictions.count { case (_, a, p) => a == "Ham" && p == "Spam" }.toDouble
-    val fn = predictions.count { case (_, a, p) => a == "Spam" && p == "Ham" }.toDouble
-    val precision = if (tp + fp > 0) tp / (tp + fp) else 0.0
-    val recall = if (tp + fn > 0) tp / (tp + fn) else 0.0
-    val f1 = if (precision + recall > 0) 2 * precision * recall / (precision + recall) else 0.0
-    writer.println(f"$label: accuracy=$accuracy%.4f, precision=$precision%.4f, recall=$recall%.4f, f1=$f1%.4f")
-    writer.println(f"  Confusion: TP=${tp}%.0f FP=${fp}%.0f TN=${tn}%.0f FN=${fn}%.0f")
+  case class Counts(tp: Int, fp: Int, tn: Int, fn: Int) {
+    private def ratio(a: Int, b: Int) = if (b == 0) 0.0 else a.toDouble / b
+    def accuracy = ratio(tp + tn, tp + fp + tn + fn)
+    def precision = ratio(tp, tp + fp)
+    def recall = ratio(tp, tp + fn)
+    def f1 = ratio(2 * tp, 2 * tp + fp + fn)
+  }
+  def score(actual: Array[String], predictions: Array[String]): Counts = {
+    require(actual.nonEmpty && predictions.length == actual.length)
+    require((actual ++ predictions).forall(Set("Ham", "Spam")))
+    def count(a: String, b: String) =
+      actual.indices.count(i => actual(i) == a && predictions(i) == b)
+    Counts(count("Spam","Spam"), count("Ham","Spam"), count("Ham","Ham"), count("Spam","Ham"))
+  }
+  def choose(validation: Array[Document], results: Array[(Int, Counts)]): Int = {
+    require(validation.nonEmpty && validation.forall(_.split == "validation"))
+    results.maxBy { case (k, counts) => (counts.f1, -k) }._1
   }
 }

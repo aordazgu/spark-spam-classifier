@@ -1,0 +1,5 @@
+model,platform,runs,median_model_seconds,median_wall_seconds,median_peak_rss_mib
+BoW,Darwin arm64,3,3.299449625,4.379718457988929,1073.703125
+TF-IDF,Darwin arm64,3,4.04157975,5.148982875049114,1173.8125
+Naive Bayes,Darwin arm64,3,0.3921221250202507,2.0320915000047535,362.640625
+Logistic regression,Darwin arm64,3,0.41506270796526223,2.056881707976572,360.75

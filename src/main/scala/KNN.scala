@@ -16,6 +16,7 @@ object KNN {
     }.toArray.groupBy(_._1)
 
     def predict(doc: Preprocessing.Document, ks: Array[Int]): Array[String] = {
+      require(ks.nonEmpty && ks.forall(k => k > 0 && k <= labels.length))
       val scores = Array.fill(labels.length)(0.0)
       vector(doc).foreach { case (w, value) =>
         postings.get(w).foreach(_.foreach { case (_, i, x) => scores(i) += x * value })
@@ -30,3 +31,4 @@ object KNN {
     }
   }
 }
+

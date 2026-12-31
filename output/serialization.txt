@@ -1,0 +1,1 @@
+4800 holdout predictions matched after Spark JavaSerializer round trips and parallel Scala scoring in four batches. No SparkContext used.

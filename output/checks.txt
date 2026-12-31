@@ -1,0 +1,3 @@
+PASS. 22 Scala checks and 10 Python tests. All 56,000 prediction records matched.
+Rechecked confusion totals, scores, validation choices, error breakdowns, paired comparisons and 12 profiling runs.
+For Spark driver and RDD execution see spark_status.txt separately.

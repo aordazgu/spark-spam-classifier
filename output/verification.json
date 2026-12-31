@@ -1,0 +1,20 @@
+{
+  "independent_prediction_matches": 56000,
+  "mismatches": 0,
+  "selected_k": {
+    "BoW": 1,
+    "TF-IDF": 5
+  },
+  "vocabularies": {
+    "fold0": 50576,
+    "fold1": 50060,
+    "fold2": 49831,
+    "fold3": 49269,
+    "fold4": 49373,
+    "validation": 56438,
+    "test": 68614
+  },
+  "test_without_positive_similarity": 0,
+  "test_with_tfidf_similarity_at_least_095": 103,
+  "sequential_sha256": "214dcee117206545e606e877385409f3bda6a7c271d8cecb4f8f81aeda7ce995"
+}

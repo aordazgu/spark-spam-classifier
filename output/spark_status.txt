@@ -1,0 +1,3 @@
+PASS. Spark 2.4.8, master local[2], 4 prediction partitions per job.
+56000 prediction records and both k choices match sequential Scala exactly.
+Prediction SHA-256 214dcee117206545e606e877385409f3bda6a7c271d8cecb4f8f81aeda7ce995

@@ -3,3 +3,4 @@ object BagOfWords {
   def compute(words: Array[String]): Map[String, Double] =
     words.groupBy(identity).map { case (word, hits) => word -> hits.length.toDouble }
 }
+

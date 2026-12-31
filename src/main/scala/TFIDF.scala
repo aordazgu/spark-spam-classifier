@@ -10,3 +10,4 @@ object TFIDF {
   def transform(words: Map[String, Double], idf: Map[String, Double]): Map[String, Double] =
     words.collect { case (w, n) if idf.contains(w) => w -> (n * idf(w)) }
 }
+
